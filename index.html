@@ -73,6 +73,8 @@ body{display:flex;flex-direction:column;overflow:hidden}
 .pop{position:absolute;left:0;bottom:0;z-index:6;display:flex;flex-direction:column;gap:5px;padding:10px;width:min(300px,100%);max-height:100%;overflow:auto;background:var(--card);border:1px solid var(--edge);box-shadow:0 0 16px #0005}
 .pop[hidden]{display:none}
 .pop a{color:var(--title);padding:5px 2px}
+/* Máy tính: biểu tượng xếp dọc từ trên xuống, đầy cột thì sang cột kế bên */
+@media(min-width:700px) and (pointer:fine){.icons{grid-auto-flow:column;grid-template-columns:none;grid-template-rows:repeat(auto-fill,82px);grid-auto-rows:auto;grid-auto-columns:86px;justify-content:start;align-content:start;gap:8px 10px}}
 </style>
 </head>
 <body>
@@ -508,6 +510,182 @@ document.addEventListener("click",e=>{
   if(d.w==="close"){mo.delete(tab);const con=[...mo.keys()].pop();if(con!==undefined)chuyen(con)}
   setTimeout(veTab);
 });
+/* Nút lưu ở màn hình nhập điểm: nằm trên thanh công cụ; Enter chuyển xuống học sinh kế tiếp */
+$('[data-a="ref"]').insertAdjacentHTML("afterend",' <button type="button" id="luudiem" hidden>💾 Lưu</button> <b id="luuxong" role="status"></b>');
+const veChuaNutLuu=ve;
+ve=function(){
+  veChuaNutLuu();
+  $("#luudiem").hidden=[4,12,13,14].includes(tab);
+  $("#luuxong").textContent="";
+};
+document.addEventListener("click",e=>{
+  if(e.target.id!=="luudiem")return;
+  const xong=()=>$("#luuxong").textContent="✔ Đã lưu xong lúc "+new Date().toLocaleTimeString("vi-VN");
+  if(!$("#form").hidden){
+    /* Đang nhập trong khung Thêm/Sửa: lưu khung đó; thiếu thông tin thì khung vẫn mở và có thông báo */
+    $("#msg").textContent="";$("#luuxong").textContent="";
+    luuForm();
+    if($("#form").hidden&&!$("#msg").textContent.startsWith("Không lưu"))xong();
+    return;
+  }
+  if(tab!==2&&!$("#view [data-tt]"))return $("#luuxong").textContent="Chưa có gì để lưu. Bấm ➕ Thêm hoặc ✏️ Sửa để nhập.";
+  const loi=$("#msg").textContent.startsWith("Điểm phải")?$("#msg").textContent:"";
+  luu("Đã lưu.");
+  if($("#msg").textContent!=="Đã lưu.")return $("#luuxong").textContent=$("#msg").textContent;
+  if(loi)$("#luuxong").textContent="Đã lưu, trừ điểm vừa nhập sai. "+loi;else xong();
+});
+document.addEventListener("input",e=>{if((e.target.dataset.d||e.target.dataset.nx)&&$("#luuxong"))$("#luuxong").textContent=""});
+document.addEventListener("keydown",e=>{
+  const c=e.target.dataset?.c;
+  if(e.key!=="Enter"||!c)return;
+  e.preventDefault();
+  const o=[...document.querySelectorAll(`input[data-c="${c}"]`)],i=o.indexOf(e.target);
+  if(o[i+1]){o[i+1].focus();o[i+1].select()}else e.target.blur();
+});
+/* Thời hạn nhập điểm theo học kỳ: để trống là không giới hạn */
+const DOT=[["tx","Điểm thường xuyên"],["gk","Giữa kỳ"],["ck","Cuối kỳ"],["nx","Môn đánh giá bằng nhận xét"]];
+const dotCua=el=>el.dataset.nx?"nx":el.dataset.c?.startsWith("tx")?"tx":el.dataset.c;
+const han=k=>db.han?.[$("#hk").value]?.[k]??{};
+function conHan(k){
+  const h=han(k),nay=Date.now();
+  return !(h.tu&&nay<new Date(h.tu).getTime())&&!(h.den&&nay>new Date(h.den).getTime());
+}
+const chuHan=k=>{
+  const h=han(k),f=v=>new Date(v).toLocaleString("vi-VN");
+  if(!h.tu&&!h.den)return "không giới hạn";
+  return (conHan(k)?"đang mở":"đã khóa")+(h.tu?", từ "+f(h.tu):"")+(h.den?", đến "+f(h.den):"");
+};
+function apHan(){
+  if(tab!==2)return;
+  document.querySelectorAll("#view [data-d],#view [data-nx]").forEach(el=>{el.disabled=!conHan(dotCua(el));el.title=el.disabled?"Ngoài thời hạn nhập điểm":""});
+  DOT.forEach(([k,t])=>{const o=$("#han-"+k);if(o)o.textContent=t+": "+chuHan(k)});
+  const khoaDot={tx:"TX",gk:"GK",ck:"CK",nx:"NX"},ds=DOT.filter(([k])=>!conHan(k)).map(([k])=>khoaDot[k]);
+  const gon=$("#hangon");
+  if(gon)gon.textContent=ds.length?"🔒 "+ds.join(", "):"⏱";
+}
+const veChuaCoHan=ve;
+ve=function(){
+  veChuaCoHan();
+  if(tab!==2)return;
+  const hk=$("#hk").value;
+  $("#lopchon").parentElement.insertAdjacentHTML("beforeend",` <details style="display:inline-block;vertical-align:middle;max-width:100%"><summary id="hangon" style="cursor:pointer;padding:4px 8px" aria-label="Thời hạn nhập điểm"></summary>
+  <b>Thời hạn nhập điểm, học kỳ ${hk}</b>${DOT.map(([k])=>`<div id="han-${k}"></div>`).join("")}
+  ${DOT.map(([k,t])=>`<p><b>${t}</b><br><label>Mở <input type="datetime-local" id="tu-${k}" value="${esc(han(k).tu??"")}"></label> <label>Khóa <input type="datetime-local" id="den-${k}" value="${esc(han(k).den??"")}"></label></p>`).join("")}
+  <p><input type="password" id="mkhan" placeholder="Mật khẩu" aria-label="Mật khẩu để lưu thời hạn"> <button type="button" id="luuhan">Lưu thời hạn</button> <b id="loihan" role="alert"></b></p></details>`);
+  apHan();
+};
+document.addEventListener("click",e=>{
+  if(e.target.id!=="luuhan")return;
+  const bao=t=>$("#loihan").textContent=t;
+  if($("#mkhan").value!=="123455")return bao("Sai mật khẩu.");
+  const moi={};
+  for(const [k,t] of DOT){
+    const tu=$("#tu-"+k).value,den=$("#den-"+k).value;
+    if(tu&&den&&tu>=den)return bao(t+": giờ khóa phải sau giờ mở.");
+    moi[k]={tu,den};
+  }
+  (db.han??={})[$("#hk").value]=moi;
+  luu("Đã lưu thời hạn nhập điểm.");ve();
+});
+/* Chặn cả trường hợp hết hạn khi màn hình đang mở */
+document.addEventListener("change",e=>{
+  const el=e.target;
+  if(!(el.dataset.d||el.dataset.nx)||conHan(dotCua(el)))return;
+  e.stopImmediatePropagation();
+  ve();$("#msg").textContent="Đã hết thời hạn nhập, điểm vừa sửa không được lưu.";
+},true);
+setInterval(apHan,1000);
+/* Nút Web và ô Tìm HS: phẳng, tối giản */
+document.head.insertAdjacentHTML("beforeend",`<style>
+.bot [data-web],.bot #tim{height:34px;border-radius:17px;border:0;font-size:14px;color:#10233f}
+.bot [data-web]{padding:0 10px;background:transparent}
+.bot [data-web]:hover{background:#ffffff99}
+.bot [data-web]:active{background:#fff}
+.bot #tim{width:140px;padding:0 14px;background:#ffffffcc;text-align:left}
+.bot [data-web]:focus-visible,.bot #tim:focus-visible{outline:2px solid #1d5fc4}
+</style>`);
+$("#tim").placeholder="Tìm HS";
+document.head.insertAdjacentHTML("beforeend",'<style>\n/* Web và Tìm HS tối giản; nút Start giữ nguyên */\n.bot button[data-web]{width:34px;padding:0;font-size:0;border-radius:50%;background:transparent url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%2315428b\' stroke-width=\'1.8\'%3E%3Ccircle cx=\'12\' cy=\'12\' r=\'9\'/%3E%3Cellipse cx=\'12\' cy=\'12\' rx=\'4\' ry=\'9\'/%3E%3Cpath d=\'M3 12h18\'/%3E%3C/svg%3E") center/20px no-repeat}\n.bot button[data-web]:hover,.bot button[data-web]:active{background-color:#ffffffb3}\n.bot input#tim{width:130px;padding:0 10px 0 32px;border:1px solid #15428b33;background:#ffffffb3 url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%2315428b\' stroke-width=\'1.8\'%3E%3Ccircle cx=\'11\' cy=\'11\' r=\'7\'/%3E%3Cpath d=\'M16 16l5 5\'/%3E%3C/svg%3E") 10px center/15px no-repeat}\n</style>\n');
+/* Nhập danh sách từ Excel và xuất bảng điểm ra Excel (.xlsx) */
+const chuanTen=x=>String(x??"").normalize("NFC").replace(/\s+/g," ").trim();
+/* Tìm dòng tiêu đề, rồi lấy họ tên (một cột, hoặc cột Họ đệm + cột Tên) */
+function docTen(dong){
+  for(let r=0;r<Math.min(dong.length,20);r++){
+    const td=Array.from(dong[r]??[],x=>chuanTen(x).toLowerCase());
+    let day=td.findIndex(x=>/^(họ và tên|họ tên|họ và tên học sinh|họ tên học sinh|tên học sinh)$/.test(x));
+    const ho=td.findIndex(x=>x==="họ"||x==="họ đệm"||x==="họ và đệm"),ten=td.indexOf("tên");
+    const tach=ho>=0&&ten>=0;
+    if(day<0&&!tach)continue;
+    return dong.slice(r+1).map(d=>chuanTen(tach?(d?.[ho]??"")+" "+(d?.[ten]??""):d?.[day])).filter(t=>t&&!/^\d+$/.test(t));
+  }
+  return null;
+}
+let taiThuVien;
+const napExcel=()=>window.ExcelJS?Promise.resolve():taiThuVien??=new Promise((ok,loi)=>{
+  const s=document.createElement("script");
+  s.src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js";
+  s.onload=ok;s.onerror=()=>{taiThuVien=null;s.remove();loi(new Error("mang"))};
+  document.head.append(s);
+});
+const giaTri=v=>v==null?"":typeof v!=="object"?v:v.richText?v.richText.map(x=>x.text).join(""):v.result??v.text??"";
+const baoEx=t=>$("#msg").textContent=t;
+async function nhapExcel(tep){
+  const l=db.lop.find(x=>x.ten===lop);
+  if(!l)return baoEx("Hãy thêm lớp trước.");
+  baoEx("Đang đọc tệp...");
+  try{await napExcel()}catch(e){return baoEx("Không tải được bộ đọc Excel. Hãy kiểm tra mạng rồi thử lại.")}
+  let ds;
+  try{
+    const wb=new ExcelJS.Workbook();await wb.xlsx.load(await tep.arrayBuffer());
+    const dong=[];
+    wb.worksheets[0].eachRow(row=>{const a=[];row.eachCell((c,i)=>a[i-1]=giaTri(c.value));dong.push(a)});
+    ds=docTen(dong);
+  }catch(e){return baoEx("Không đọc được tệp này. Hãy chọn tệp Excel đuôi .xlsx.")}
+  if(!ds)return baoEx('Không thấy cột "Họ và tên" trong trang tính đầu tiên.');
+  const co=new Set(db.hs.filter(h=>h.lop===l.ten).map(h=>chuanTen(h.ten).toLowerCase()));
+  const moi=[],trung=[];
+  ds.forEach(t=>{const k=t.toLowerCase();if(co.has(k))trung.push(t);else{co.add(k);moi.push(t)}});
+  if(!moi.length)return baoEx("Không có học sinh mới. "+trung.length+" tên đã có trong lớp "+l.ten+".");
+  if(!confirm("Thêm "+moi.length+" học sinh vào lớp "+l.ten+"?"))return baoEx("Đã hủy nhập.");
+  const luc=Date.now();
+  moi.forEach((t,i)=>db.hs.push({id:"h"+luc+"-"+i,ten:t,lop:l.ten,khoi:l.khoi}));
+  ve();
+  luu("Đã thêm "+moi.length+" học sinh vào lớp "+l.ten+"."+(trung.length?" Bỏ qua "+trung.length+" tên trùng: "+trung.slice(0,5).join(", ")+(trung.length>5?"...":"."):""));
+}
+async function xuatExcel(){
+  const hk=$("#hk").value,ds=db.hs.filter(h=>h.lop===lop);
+  if(!ds.length)return baoEx("Lớp này chưa có học sinh.");
+  baoEx("Đang tạo tệp...");
+  try{await napExcel()}catch(e){return baoEx("Không tải được bộ tạo Excel. Hãy kiểm tra mạng rồi thử lại.")}
+  const wb=new ExcelJS.Workbook();
+  [...MON,...NX].forEach((m,j)=>{
+    const so=j<MON.length,ws=wb.addWorksheet(m.slice(0,31));
+    ws.addRow(["Bảng điểm môn "+m+", lớp "+lop+", học kỳ "+hk+", năm học 2026-2027"]).font={bold:true};
+    ws.addRow(["STT","Họ và tên",...(so?[...COT.map(c=>c[1]),"TB môn"]:["Kết quả"])]).font={bold:true};
+    ds.forEach((s,i)=>{
+      const d=db.diem[[s.id,hk,j]]??{},tbm=so?tbMon(s.id,hk,j):null;
+      ws.addRow([i+1,s.ten,...(so?[...COT.map(([c])=>d[c]??null),tbm==null?null:Math.round(tbm*10)/10]:[db.nx?.[[s.id,hk,m]]||""])]);
+    });
+    ws.getColumn(1).width=6;ws.getColumn(2).width=28;
+    for(let c=3;c<=9;c++)ws.getColumn(c).width=11;
+    ws.views=[{state:"frozen",ySplit:2}];
+  });
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
+  a.download="Bang-diem-"+lop+"-HK"+hk+".xlsx";
+  document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+  baoEx("Đã tạo tệp "+a.download+".");
+}
+$("#luudiem").insertAdjacentHTML("beforebegin",'<button type="button" id="nhapex" hidden>📥 Nhập Excel</button> <button type="button" id="xuatex" hidden>📤 Xuất Excel</button> <input type="file" id="tepex" accept=".xlsx" hidden> ');
+$("#nhapex").onclick=()=>$("#tepex").click();
+$("#xuatex").onclick=()=>xuatExcel().catch(()=>baoEx("Chưa xuất được tệp Excel."));
+$("#tepex").addEventListener("change",e=>{const t=e.target.files[0];e.target.value="";if(t)nhapExcel(t)});
+const veChuaExcel=ve;
+ve=function(){
+  veChuaExcel();
+  $("#nhapex").hidden=$("#xuatex").hidden=!(tab===1||tab===2);
+};
 khoa(true);
 </script>
 </body>
