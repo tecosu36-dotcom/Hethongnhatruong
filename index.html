@@ -1243,5 +1243,316 @@ capMa();
 }
 khoa(true);
 </script>
+<style>
+/* Thanh công cụ kiểu biểu tượng trên, chữ dưới; giữ màu cũ */
+#win .ngat{flex-basis:100%;height:0}
+#win .tool button.nutcc{flex:1 1 auto;max-width:96px;min-height:30px;display:flex;align-items:center;justify-content:center;gap:3px;padding:3px 4px;font-size:12px;border-radius:6px;white-space:nowrap}
+#win .tool button.nutcc[hidden]{display:none}
+.nutcc i{font-style:normal;font-size:13px}
+/* Menu chức năng dạng lưới */
+#nhanh{display:none}
+#mobtn{width:100%;min-height:40px;font-weight:bold;text-align:left}
+#mn{position:fixed;inset:0;z-index:9999;background:#0006;display:flex;align-items:flex-end;justify-content:center}
+#mn[hidden]{display:none}
+#mn>div{background:var(--card);color:var(--ink);width:min(560px,100%);max-height:85%;overflow:auto;border-radius:14px 14px 0 0;padding:6px 10px 14px}
+#mn h4{margin:10px 2px 6px;font-size:13px}
+#mn .luoi{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#mn .luoi button{min-height:68px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:4px 2px;font-size:12px;border-radius:8px}
+#mn .luoi button i{font-style:normal;font-size:24px}
+#mn .luoi button.on{background:var(--sel);font-weight:bold}
+</style>
+<script>
+(()=>{
+  const tach=(b,t)=>{const k=t.indexOf(" ");b.innerHTML="<i></i><span></span>";b.firstChild.textContent=t.slice(0,k);b.lastChild.textContent=t.slice(k+1)};
+  const them=document.querySelector('#win .tool [data-a="add"]');
+  if(them){
+    them.insertAdjacentHTML("beforebegin",'<div class="ngat"></div>');
+    them.parentElement.querySelectorAll("button").forEach(b=>{b.classList.add("nutcc");tach(b,b.textContent.trim())});
+  }
+  const sel=document.getElementById("nhanh");
+  if(!sel)return;
+  sel.insertAdjacentHTML("afterend",'<button type="button" id="mobtn" aria-haspopup="dialog"></button>');
+  document.body.insertAdjacentHTML("beforeend",'<div id="mn" role="dialog" aria-label="Chọn chức năng" hidden><div></div></div>');
+  const nut=document.getElementById("mobtn"),mn=document.getElementById("mn");
+  const nhan=()=>nut.textContent="☰ "+(sel.selectedOptions[0]?.textContent??"Chức năng");
+  nut.onclick=()=>{
+    const o=mn.firstChild;o.innerHTML="";
+    sel.querySelectorAll("optgroup").forEach(g=>{
+      o.insertAdjacentHTML("beforeend",'<h4></h4><div class="luoi"></div>');
+      o.lastChild.previousSibling.textContent=g.label;
+      for(const op of g.children){
+        const b=document.createElement("button");b.type="button";tach(b,op.textContent);
+        if(op.value===sel.value)b.className="on";
+        b.onclick=()=>{mn.hidden=true;sel.value=op.value;sel.dispatchEvent(new Event("change",{bubbles:true}));nhan()};
+        o.lastChild.append(b);
+      }
+    });
+    mn.hidden=false;
+  };
+  mn.onclick=e=>{if(e.target===mn)mn.hidden=true};
+  document.addEventListener("keydown",e=>{if(e.key==="Escape")mn.hidden=true});
+  const veCu=ve;ve=function(){veCu.apply(this,arguments);nhan()};
+  nhan();
+})();
+</script>
+<style>
+.icons b svg{width:60%;height:60%;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+.icons button b{display:flex;align-items:center;justify-content:center}
+</style>
+<script>
+(()=>{
+  /* Biểu tượng nét phẳng, theo thứ tự data-open */
+  const HINH=[
+    "M3 21h18M5 21V10l7-6 7 6v11M10 21v-5h4v5M12 9v2h2",
+    "M2 9l10-5 10 5-10 5zM6 11v5c3 3 9 3 12 0v-5M22 9v6",
+    "M13 3H5v18h14v-9M9 17l1-4 9-9 3 3-9 9z",
+    "M12 3L2 21h20zM12 10v5M12 18v.1",
+    "M8 4h8v5a4 4 0 01-8 0zM8 6H4c0 3 2 5 4 5M16 6h4c0 3-2 5-4 5M12 13v4M8 21h8M10 17h4v4h-4z",
+    "M5 4a2 2 0 012-2h12v20H7a2 2 0 01-2-2zM5 18h14M9 7h6M9 11h6",
+    "M4 5h16v16H4zM4 10h16M8 3v4M16 3v4M8 14h3M8 17h8",
+    "M3 10v4h4l9 5V5l-9 5zM7 14l1 6h3l-1-5M19 9c2 2 2 4 0 6",
+    "M3 4h18v11H3zM8 8h8M9 22v-2a3 3 0 016 0v2M12 12a2 2 0 100 4 2 2 0 100-4",
+    "M4 4h16v16H4zM8 12l3 3 5-6",
+    "M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14",
+    "M4 5h16v16H4zM4 10h16M8 3v4M16 3v4M8 14h2M14 14h2M8 18h2M14 18h2",
+    "M12 3a9 9 0 100 18 9 9 0 100-18M3 12h18M12 3c-6 5-6 13 0 18M12 3c6 5 6 13 0 18",
+    "M4 3v18h17M8 17v-5M13 17V7M18 17v-8",
+    "M3 6h6l2 3h10v11H3z",
+    "M6 2h9l4 4v16H6zM14 2v5h5M9 12h7M9 16h7",
+    "M4 3h16v18H4zM4 9h16M4 15h16M10 3v18M15 9v12",
+    "M3 4h18v12H3zM10 8l5 2-5 2zM12 16v3M8 22l4-3 4 3",
+    "M12 8a4 4 0 100 8 4 4 0 100-8M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2",
+    "M12 4a9 9 0 100 18 9 9 0 100-18M12 8v5l3 2M4 5l3-3M20 5l-3-3",
+    "M6 3h12v19l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6",
+    "M10 3a7 7 0 100 14 7 7 0 100-14M15 15l6 6"
+  ];
+  const o=document.getElementById("icons");
+  const ve2=()=>o.querySelectorAll("button[data-open]").forEach(n=>{
+    const b=n.querySelector("b"),d=HINH[n.dataset.open];
+    if(b&&d&&!b.querySelector("svg"))b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="3" style="fill:'+["#1976d2","#f57c00","#2e7d32","#d32f2f","#f9a825","#8e24aa","#00897b","#ef6c00","#1565c0","#43a047","#00796b","#7b1fa2"][n.dataset.open%12]+';stroke:none"/><path d="M17 1h3a3 3 0 013 3v3z" style="fill:#ffffff80;stroke:none"/><path transform="translate(3.6 3.6) scale(.7)" style="stroke-width:2.2" d="'+d+'"/></svg>';
+  });
+  new MutationObserver(ve2).observe(o,{childList:true,subtree:true});ve2();
+})();
+</script>
+<style>
+.icons button b{background:none!important;box-shadow:none!important;border:0}
+.icons b svg{width:100%;height:100%;stroke-width:1.5}
+#ks{position:fixed;inset:0;z-index:9998;background:#0006;display:flex;align-items:center;justify-content:center;padding:10px}
+#ks[hidden]{display:none}
+#ks>div{width:min(360px,100%);background:var(--card);color:var(--ink);border:1px solid var(--edge);border-radius:8px;overflow:hidden}
+#ks h4{margin:0;padding:8px 12px;background:var(--bar)}
+#ks label{display:block;padding:7px 14px}
+#ks p{margin:8px 14px;display:flex;gap:6px;flex-wrap:wrap}
+</style>
+<script>
+(()=>{
+  const MUC=[["1","Khóa sổ điểm học kỳ 1"],["2","Khóa sổ điểm học kỳ 2"],["dd","Khóa sổ điểm danh"]];
+  const o=document.getElementById("icons");
+  o.insertAdjacentHTML("beforeend",'<button type="button" id="mokhoa"><b></b>Khóa sổ điểm</button>');
+  /* Nền màu (tờ giấy) và ổ khóa */
+  const nen=(m,d)=>'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="3" style="fill:'+m+';stroke:none"/><path d="M17 1h3a3 3 0 013 3v3z" style="fill:#ffffff80;stroke:none"/><path transform="translate(3.6 3.6) scale(.7)" d="'+d+'" style="stroke-width:2.2"/></svg>';
+  document.querySelector("#mokhoa b").innerHTML=nen("#d32f2f","M5 11h14v10H5zM8 11V7a4 4 0 018 0v4M12 15v2");
+  document.body.insertAdjacentHTML("beforeend",'<div id="ks" role="dialog" aria-label="Quản lý khóa nhập" hidden><div><h4>Quản lý khóa nhập</h4>'+MUC.map(([k,t])=>'<label><input type="checkbox" data-ks="'+k+'"> '+t+'</label>').join("")+'<p><input type="password" id="ksmk" placeholder="Mật khẩu quản trị" aria-label="Mật khẩu quản trị"></p><p><button type="button" id="ksok">Cập nhật</button><button type="button" id="ksbo">Bỏ qua</button> <b id="ksbao" role="alert"></b></p></div></div>');
+  const q=i=>document.getElementById(i),hop=q("ks"),o2=()=>hop.querySelectorAll("[data-ks]");
+  q("mokhoa").onclick=()=>{o2().forEach(c=>c.checked=!!db.khoaso?.[c.dataset.ks]);q("ksmk").value="";q("ksbao").textContent=db.mkqt?"":"Lần đầu: đặt mật khẩu từ 6 ký tự.";hop.hidden=false};
+  q("ksbo").onclick=()=>hop.hidden=true;
+  q("ksok").onclick=async()=>{
+    const mk=q("ksmk").value,bao=t=>q("ksbao").textContent=t;
+    if(!db.mkqt){if(mk.length<6||mk==="123455")return bao("Mật khẩu từ 6 ký tự, khác mật khẩu đăng nhập.")}
+    else if(await bam(mk)!==db.mkqt)return bao("Sai mật khẩu quản trị.");
+    db.mkqt??=await bam(mk);
+    db.khoaso=Object.fromEntries([...o2()].map(c=>[c.dataset.ks,c.checked]));
+    luu("Đã cập nhật khóa sổ.");hop.hidden=true;ve();
+  };
+  /* Khóa sổ điểm: chặn các ô nhập. Quản trị mở khóa 15 phút vẫn được sửa */
+  const cu=conHan;
+  conHan=function(k){return !qtDangMo()&&db.khoaso?.[document.getElementById("hk").value]?false:cu(k)};
+  /* Khóa sổ điểm danh: chặn thêm, sửa, xóa, lưu */
+  window.addEventListener("click",e=>{
+    if(tab===9&&db.khoaso?.dd&&e.target.closest('#win [data-a="add"],#win [data-a="edit"],#win [data-a="del"],#win [data-a="save"],#luudiem')){
+      e.stopImmediatePropagation();e.preventDefault();document.getElementById("msg").textContent="Sổ điểm danh đã khóa.";
+    }
+  },true);
+})();
+</script>
+<style>
+#sdchon{display:contents}
+#nxwrap{position:relative}#nxwrap[hidden]{display:none}
+#nxmenu{position:absolute;top:100%;left:0;z-index:20;display:flex;flex-direction:column;min-width:200px;background:var(--card);border:1px solid var(--edge);box-shadow:0 4px 12px #0004}
+#nxmenu[hidden]{display:none}#nxmenu button{border:0;border-radius:0;text-align:left;padding:8px 10px}
+.sdau{padding:6px 8px;display:flex;flex-wrap:wrap;gap:4px 24px}
+table.sodiem th{text-align:center;font-weight:bold;top:0}
+table.sodiem tr+tr th{top:29px;font-weight:normal}
+table.sodiem tr td{background:var(--card);text-align:center}
+table.sodiem tr.sel td{background:var(--sel)}
+table.sodiem td.ho,table.sodiem td.ten{text-align:left}
+table.sodiem td.ho{border-right:0}table.sodiem td.ten{border-left:0}
+table.sodiem td.o{padding:0}
+table.sodiem td.o input{width:100%;min-width:44px;height:27px;border:0;border-radius:0;background:transparent;text-align:center;-moz-appearance:textfield}
+table.sodiem td.o input::-webkit-inner-spin-button{display:none}
+</style>
+<script>
+(()=>{
+const tool=$("#hk").parentElement;
+$("#hk").insertAdjacentHTML("beforebegin",'<span id="sdchon"></span>');
+tool.querySelector('[data-a="ref"]').insertAdjacentHTML("beforebegin",'<span id="nxwrap" hidden><button type="button" id="nxnut" aria-haspopup="true">📗 Nhập xuất ▾</button><span id="nxmenu" hidden><button type="button" data-nxv="mot">📗 Xuất điểm ra Excel</button><button type="button" data-nxv="tat">📗 Xuất tất cả các môn</button><button type="button" data-nxv="nhap">📗 Nhập điểm từ Excel</button></span></span><button type="button" id="cauhinh" hidden>⚙️ Cấu hình</button><input type="file" id="tepdiem" accept=".xlsx" hidden>');
+const tenMon=j=>[...MON,...NX][j];
+const tachTen=t=>{const i=t.lastIndexOf(" ");return[t.slice(0,i+1).trim(),t.slice(i+1)]};
+const truoc=ve;
+ve=function(){
+  $("#sdchon").innerHTML="";
+  truoc();
+  const on=tab===2;
+  $("#nxwrap").hidden=$("#cauhinh").hidden=!on;$("#nxmenu").hidden=true;
+  tool.querySelectorAll('[data-a="add"],[data-a="edit"],[data-a="del"]').forEach(b=>b.hidden=on);
+  if(!on)return;
+  $("#nhapex").hidden=$("#xuatex").hidden=true;
+  const sl=$("#lopchon"),sm=$("#mon"),p=sl.parentElement;
+  for(const [s,t] of [[sl,"Lớp "],[sm,"Môn "]]){const l=document.createElement("label");l.append(t,s);$("#sdchon").append(l)}
+  [...p.childNodes].forEach(n=>{if(n.nodeType===3)n.remove()});
+  const hk=$("#hk").value,gv=db.lop.find(l=>l.ten===lop)?.gv;
+  p.insertAdjacentHTML("beforebegin",`<div class="sdau"><b>SỔ ĐIỂM CHI TIẾT</b><span>Lớp: <b>${esc(lop)}</b></span><span>Môn học: <b>${esc(tenMon(mon))} - Học kỳ ${hk}</b></span><span>Giáo viên chủ nhiệm: <b>${esc(gv||"–")}</b></span></div><div style="padding:0 8px;color:var(--mut)">Ghi chú: Điểm TBM được tính khi đã có điểm thường xuyên, giữa kỳ và cuối kỳ. Ô ngoài thời hạn nhập sẽ bị khóa.</div>`);
+  const tbl=$("#view table");if(!tbl)return;
+  const so=mon<MON.length;
+  tbl.classList.add("sodiem");
+  [...tbl.rows].slice(1).forEach(r=>{
+    const id=r.dataset.r,s=db.hs.find(h=>h.id===id);if(!s)return;
+    const [ho_,t]=tachTen(s.ten),c=r.cells;
+    c[1].className="ten";c[1].textContent=t;
+    [...c].slice(2,so?-1:undefined).forEach(x=>x.className="o");
+    c[1].insertAdjacentHTML("beforebegin",`<td>${esc(s.ma??"")}</td><td class="ho">${esc(ho_)}</td>`);
+    r.insertAdjacentHTML("beforeend",`<td><button type="button" data-hs="${esc(id)}" aria-label="Chi tiết ${esc(s.ten)}">➡️</button></td>`);
+  });
+  const h=(t,a="rowspan=2")=>`<th ${a}>${t}</th>`;
+  tbl.rows[0].outerHTML=so
+    ?`<tr>${h("STT")}${h("Mã HS")}${h("Họ và tên","rowspan=2 colspan=2")}${h("Thường xuyên","colspan=4")}${h("Giữa kỳ","")}${h("Cuối kỳ","")}${h("Điểm TBM")}${h("Chi tiết")}</tr><tr>${["TX1","TX2","TX3","TX4","GK","CK"].map(x=>h(x,"")).join("")}</tr>`
+    :`<tr>${h("STT","")}${h("Mã HS","")}${h("Họ và tên","colspan=2")}${h("Kết quả","")}${h("Chi tiết","")}</tr>`;
+};
+async function xuat(ds_mon){
+  const hk=$("#hk").value,ds=db.hs.filter(h=>h.lop===lop);
+  if(!ds.length)return baoEx("Lớp này chưa có học sinh.");
+  try{await napExcel()}catch(e){return baoEx("Không tải được bộ tạo Excel. Hãy kiểm tra mạng.")}
+  const wb=new ExcelJS.Workbook();
+  ds_mon.forEach(j=>{
+    const so=j<MON.length,ws=wb.addWorksheet(tenMon(j).slice(0,31));
+    ws.addRow([`Bảng điểm môn ${tenMon(j)}, lớp ${lop}, học kỳ ${hk}`]).font={bold:true};
+    ws.addRow(["STT","Mã HS","Họ và tên",...(so?[...COT.map(c=>c[1]),"TB môn"]:["Kết quả"])]).font={bold:true};
+    ds.forEach((s,i)=>{
+      const d=db.diem[[s.id,hk,j]]??{},v=so?tbMon(s.id,hk,j):null;
+      ws.addRow([i+1,s.ma??"",s.ten,...(so?[...COT.map(([c])=>d[c]??null),v==null?null:Math.round(v*10)/10]:[db.nx?.[[s.id,hk,tenMon(j)]]||""])]);
+    });
+    ws.getColumn(2).width=12;ws.getColumn(3).width=28;ws.views=[{state:"frozen",ySplit:2}];
+  });
+  const data=new Blob([await wb.xlsx.writeBuffer()]),ten=`Diem-${lop}-HK${hk}.xlsx`;
+  if(taiVe)await taiVe.save({filename:ten,data});
+  else{const a=document.createElement("a");a.href=URL.createObjectURL(data);a.download=ten;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}
+  baoEx("Đã tạo tệp "+ten+".");
+}
+/* Điền vào các ô rồi phát sự kiện change: dùng lại kiểm tra điểm, khóa thời hạn và nhật ký */
+async function nhap(tep){
+  let doi=[];
+  const noi=[lop,mon,$("#hk").value].join();
+  try{
+    await napExcel();
+    const wb=new ExcelJS.Workbook();await wb.xlsx.load(await tep.arrayBuffer());
+    const ws=wb.getWorksheet(tenMon(mon).slice(0,31));
+    if(!ws)return baoEx("Tệp không có trang tính môn "+tenMon(mon)+".");
+    let cot;
+    ws.eachRow(row=>{
+      const a=[];row.eachCell((c,i)=>a[i]=String(giaTri(c.value)).trim());
+      if(!cot){if(a.includes("Mã HS"))cot=a;return}
+      const s=db.hs.find(h=>h.lop===lop&&h.ma===a[cot.indexOf("Mã HS")]);if(!s)return;
+      const muc=mon<MON.length?COT.map(([c,t])=>[t,`[data-d="${s.id}"][data-c="${c}"]`]):[["Kết quả",`[data-nx="${s.id}"]`]];
+      muc.forEach(([t,q])=>{
+        let v=a[cot.indexOf(t)];if(!v)return;
+        if(mon<MON.length){v=Number(v.replace(",","."));if(!(v>=0&&v<=10))return}
+        else if(v!=="Đạt"&&v!=="Chưa đạt")return;
+        const el=$("#view "+q);
+        if(el&&!el.disabled&&el.value!==String(v))doi.push([q,String(v)]);
+      });
+    });
+  }catch(e){return baoEx("Không đọc được tệp. Hãy chọn tệp .xlsx đã xuất từ phần mềm.")}
+  if(!doi.length)return baoEx("Không có điểm mới để nhập (hoặc các ô đang bị khóa).");
+  $("#msg").innerHTML=`Sẽ thay ${doi.length} ô điểm lớp ${esc(lop)}, môn ${esc(tenMon(mon))}. <button type="button" id="dongynhap">Đồng ý nhập</button>`;
+  $("#dongynhap").onclick=()=>{
+    if(noi!==[lop,mon,$("#hk").value].join())return baoEx("Đã đổi lớp, môn hoặc học kỳ. Hãy chọn lại tệp.");
+    doi.forEach(([q,v])=>{const el=$("#view "+q);if(el){el.value=v;el.dispatchEvent(new Event("change",{bubbles:true}))}});
+    baoEx("Đã nhập "+doi.length+" ô điểm.");
+  };
+}
+document.addEventListener("click",e=>{
+  const m=$("#nxmenu"),v=e.target.dataset?.nxv;
+  if(e.target.id==="nxnut")return m.hidden=!m.hidden;
+  m.hidden=true;
+  if(e.target.id==="cauhinh"){const d=$("#view details");if(d)d.open=!d.open}
+  if(v==="nhap")$("#tepdiem").click();
+  else if(v)xuat(v==="mot"?[+mon]:[...MON,...NX].map((_,j)=>j)).catch(()=>baoEx("Chưa xuất được tệp Excel."));
+});
+$("#tepdiem").addEventListener("change",e=>{const t=e.target.files[0];e.target.value="";if(t)nhap(t)});
+ve();
+})();
+</script>
+<script>
+(()=>{
+/* Tài khoản có sẵn: mỗi môn một tên đăng nhập, mật khẩu dùng chung */
+const gon=t=>t.normalize("NFC").toLowerCase().replace(/\s+/g," ").trim();
+const TK=new Map([...MON,...NX].map((m,j)=>[gon(m),j]));
+TK.set("hđ trải nghiệm",MON.length+NX.indexOf("HĐ trải nghiệm, hướng nghiệp"));
+($("#p1").closest(".omk")??$("#p1")).insertAdjacentHTML("beforebegin",'<input id="tk" type="text" placeholder="Tên tài khoản (ví dụ: ngữ văn)" aria-label="Tên tài khoản" autocomplete="username" autocapitalize="off" style="border:2px solid #c7d8f3;border-radius:30px;background:#fff;color:#10233f">');
+const cu=vao;
+const sai=()=>{$("#p1").value="";$("#lmsg").textContent="Sai tên tài khoản hoặc mật khẩu."};
+vao=async function(){
+  const j=TK.get(gon($("#tk").value));
+  if(j===undefined)return sai();
+  await cu();
+  if(!$("#lock").hidden)return sai();
+  document.body.dataset.tk=gon($("#tk").value);
+  $("#tk").value="";mon=j;ve();
+  $("#msg").textContent="Đã đăng nhập: giáo viên "+[...MON,...NX][j]+".";
+};
+})();
+</script>
+<style>
+#start#start{display:flex;flex-direction:row;width:min(290px,calc(100% - 4px));max-height:100%;margin:0;padding:3px;overflow:hidden;background:#c0c0c0;color:#000;border:2px solid;border-color:#fff #000 #000 #fff;border-radius:0;box-shadow:inset -1px -1px #808080,2px 2px 6px #0006;font:13px Tahoma,"MS Sans Serif",Arial,sans-serif}
+#start#start[hidden]{display:none}
+#w98thanh{flex:none;width:28px;writing-mode:vertical-rl;transform:rotate(180deg);background:linear-gradient(#1084d0,#000080);color:#fff;font-weight:bold;font-size:17px;padding:8px 3px;white-space:nowrap;overflow:hidden;text-align:left}
+#w98ds{flex:1;min-width:0;overflow:auto}
+#start#start .dau{margin:0;padding:8px;gap:8px;background:none;color:#000;border-bottom:2px groove #fff}
+#start#start .dau span{width:34px;height:34px;border-radius:0;background:none}
+#start#start summary{cursor:pointer;padding:9px 8px;font-weight:bold;list-style:none;display:flex;justify-content:space-between}
+#start summary::after{content:"▸"}#start details[open]>summary::after{content:"▾"}
+#start#start .nhom{display:block;padding-left:8px}
+#start#start .nhom button,#start#start #khoa{display:flex;flex-direction:row;align-items:center;gap:8px;width:100%;margin:0;padding:6px 8px;border:0;border-radius:0;background:none;color:#000;font-size:13px;font-weight:normal;text-align:left}
+#start#start .nhom b{width:24px;height:24px;border-radius:0;box-shadow:none;font-size:16px;display:flex;align-items:center;justify-content:center}
+#start .nhom b svg{width:17px;height:17px}
+#start#start summary:hover,#start#start .nhom button:hover,#start#start .nhom button:focus-visible,#start#start #khoa:hover{background:#000080;color:#fff}
+#start#start #khoa{border-top:2px groove #fff;padding:10px 8px}
+</style>
+<script>
+(()=>{
+const st=$("#start"),ds=document.createElement("div");
+ds.id="w98ds";ds.append(...st.childNodes);
+st.innerHTML='<div id="w98thanh" aria-hidden="true">Sổ liên lạc THCS</div>';
+st.append(ds);
+ds.querySelectorAll("h4").forEach(h=>{
+  const d=document.createElement("details"),s=document.createElement("summary");
+  s.textContent=h.textContent;h.before(d);d.append(s,h.nextElementSibling);h.remove();
+});
+const tienIch=document.createElement("details");
+tienIch.open=true;
+tienIch.innerHTML='<summary>Tiện ích</summary><div class="nhom">'+[["may","🧮","Máy tính bỏ túi"],["ghi","🗒️","Ghi chú nhanh"],["lich","📅","Lịch tháng"],["toi","🌙","Giao diện tối hoặc sáng"],["nen","🖥️","Hiện màn hình nền"]].map(([k,i,t])=>`<button type="button" data-tienich="${k}"><b>${i}</b>${t}</button>`).join("")+"</div>";
+ds.querySelector(".dau").after(tienIch);
+const khoaNut=$("#khoa");ds.append(khoaNut);khoaNut.textContent="🔒 Đăng xuất (khóa màn hình)";
+const tenTK=()=>{const t=ds.querySelector(".dau small");t.textContent="Tài khoản: "+(document.body.dataset.tk||"–")};
+document.addEventListener("click",e=>{
+  if(e.target.closest('[data-w="start"]'))tenTK();
+  const k=e.target.closest("[data-tienich]")?.dataset.tienich;
+  if(k)setTimeout(()=>document.querySelector(`[data-u="${k}"]`)?.click());
+});
+/* mở nhóm thì menu không đóng */
+st.addEventListener("click",e=>{if(e.target.closest("summary"))e.stopPropagation()});
+tenTK();
+})();
+</script>
 </body>
 </html>
