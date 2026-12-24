@@ -546,13 +546,21 @@ document.addEventListener("keydown",e=>{
 const DOT=[["tx","Điểm thường xuyên"],["gk","Giữa kỳ"],["ck","Cuối kỳ"],["nx","Môn đánh giá bằng nhận xét"]];
 const dotCua=el=>el.dataset.nx?"nx":el.dataset.c?.startsWith("tx")?"tx":el.dataset.c;
 const han=k=>db.han?.[$("#hk").value]?.[k]??{};
+/* Quản trị mở khóa tạm thời: tự đóng sau 15 phút, khi rời màn hình nhập điểm hoặc khi bấm Khóa */
+let qtDen=0;
+const qtDangMo=()=>Date.now()<qtDen;
 function conHan(k){
+  if(qtDangMo())return true;
   const h=han(k),nay=Date.now();
-  return !(h.tu&&nay<new Date(h.tu).getTime())&&!(h.den&&nay>new Date(h.den).getTime());
+  const tu=h.tu?new Date(h.tu).getTime():null,den=h.den?new Date(h.den).getTime():null;
+  /* Khóa trước Mở: chỉ khóa trong khoảng giữa hai mốc, ngoài khoảng đó vẫn nhập được */
+  if(tu!=null&&den!=null&&den<tu)return nay<den||nay>=tu;
+  return !(tu!=null&&nay<tu)&&!(den!=null&&nay>=den);
 }
 const chuHan=k=>{
   const h=han(k),f=v=>new Date(v).toLocaleString("vi-VN");
   if(!h.tu&&!h.den)return "không giới hạn";
+  if(h.tu&&h.den&&h.den<h.tu)return (conHan(k)?"đang mở":"đã khóa")+", tạm khóa từ "+f(h.den)+" đến "+f(h.tu);
   return (conHan(k)?"đang mở":"đã khóa")+(h.tu?", từ "+f(h.tu):"")+(h.den?", đến "+f(h.den):"");
 };
 function apHan(){
@@ -571,19 +579,31 @@ ve=function(){
   $("#lopchon").parentElement.insertAdjacentHTML("beforeend",` <details style="display:inline-block;vertical-align:middle;max-width:100%"><summary id="hangon" style="cursor:pointer;padding:4px 8px" aria-label="Thời hạn nhập điểm"></summary>
   <b>Thời hạn nhập điểm, học kỳ ${hk}</b>${DOT.map(([k])=>`<div id="han-${k}"></div>`).join("")}
   ${DOT.map(([k,t])=>`<p><b>${t}</b><br><label>Mở <input type="datetime-local" id="tu-${k}" value="${esc(han(k).tu??"")}"></label> <label>Khóa <input type="datetime-local" id="den-${k}" value="${esc(han(k).den??"")}"></label></p>`).join("")}
-  <p><input type="password" id="mkhan" placeholder="Mật khẩu" aria-label="Mật khẩu để lưu thời hạn"> <button type="button" id="luuhan">Lưu thời hạn</button> <b id="loihan" role="alert"></b></p></details>`);
+  <p><input type="password" id="mkhan" placeholder="${db.mkqt?"Mật khẩu quản trị":"Đặt mật khẩu quản trị"}" aria-label="Mật khẩu quản trị"> <button type="button" id="luuhan">Lưu thời hạn</button> <button type="button" id="qtmo">🔓 Mở khóa 15 phút</button> <button type="button" id="qtdong">🔒 Khóa lại ngay</button> <b id="loihan" role="alert"></b></p></details>`);
   apHan();
 };
-document.addEventListener("click",e=>{
-  if(e.target.id!=="luuhan")return;
+/* Mật khẩu quản trị: riêng với mật khẩu đăng nhập, chỉ lưu dạng mã băm trong trình duyệt này */
+const bam=async t=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t)))].map(x=>x.toString(16).padStart(2,"0")).join("");
+document.addEventListener("click",async e=>{
+  const id=e.target.id;
+  if(id==="qtdong"){qtDen=0;return ve()}
+  if(id!=="luuhan"&&id!=="qtmo")return;
   const bao=t=>$("#loihan").textContent=t;
-  if($("#mkhan").value!=="123455")return bao("Sai mật khẩu.");
+  const mk=$("#mkhan").value;
+  if(!db.mkqt){
+    if(mk.length<6||mk==="123455")return bao("Lần đầu: hãy đặt mật khẩu quản trị từ 6 ký tự, khác mật khẩu đăng nhập.");
+  }else if(await bam(mk)!==db.mkqt)return bao("Sai mật khẩu quản trị.");
+  if(id==="qtmo"){
+    if(!db.mkqt)return bao("Hãy đặt mật khẩu quản trị bằng cách bấm Lưu thời hạn trước.");
+    qtDen=Date.now()+15*60000;ve();$("#msg").textContent="Quản trị đã mở khóa trong 15 phút.";return;
+  }
   const moi={};
   for(const [k,t] of DOT){
     const tu=$("#tu-"+k).value,den=$("#den-"+k).value;
-    if(tu&&den&&tu>=den)return bao(t+": giờ khóa phải sau giờ mở.");
+    if(tu&&den&&tu===den)return bao(t+": giờ mở và giờ khóa phải khác nhau.");
     moi[k]={tu,den};
   }
+  db.mkqt??=await bam(mk);
   (db.han??={})[$("#hk").value]=moi;
   luu("Đã lưu thời hạn nhập điểm.");ve();
 });
@@ -594,7 +614,8 @@ document.addEventListener("change",e=>{
   e.stopImmediatePropagation();
   ve();$("#msg").textContent="Đã hết thời hạn nhập, điểm vừa sửa không được lưu.";
 },true);
-setInterval(apHan,1000);
+setInterval(()=>{if(qtDen&&!qtDangMo()){qtDen=0;$("#msg").textContent="Đã hết thời gian quản trị mở khóa."}apHan()},1000);
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(b&&(b.id==="khoa"||b.dataset.w==="close"||b.dataset.tab!==undefined||b.dataset.tabk!==undefined||b.dataset.open!==undefined)&&qtDen){qtDen=0;apHan()}},true);
 /* Nút Web và ô Tìm HS: phẳng, tối giản */
 document.head.insertAdjacentHTML("beforeend",`<style>
 .bot [data-web],.bot #tim{height:34px;border-radius:17px;border:0;font-size:14px;color:#10233f}
