@@ -550,73 +550,21 @@ document.addEventListener("keydown",e=>{
 const DOT=[["tx","Điểm thường xuyên"],["gk","Giữa kỳ"],["ck","Cuối kỳ"],["nx","Môn đánh giá bằng nhận xét"]];
 const dotCua=el=>el.dataset.nx?"nx":/^(tx|p)/.test(el.dataset.c)?"tx":/^(gk|v)/.test(el.dataset.c)?"gk":el.dataset.c;
 const han=k=>db.han?.[$("#hk").value]?.[k]??{};
-/* Quản trị mở khóa tạm thời: tự đóng sau 15 phút, khi rời màn hình nhập điểm hoặc khi bấm Khóa */
 let qtDen=0;
-const qtDangMo=()=>Date.now()<qtDen;
-function conHan(k){
-  if(qtDangMo())return true;
-  const h=han(k),nay=Date.now();
-  const tu=h.tu?new Date(h.tu).getTime():null,den=h.den?new Date(h.den).getTime():null;
-  /* Khóa trước Mở: chỉ khóa trong khoảng giữa hai mốc, ngoài khoảng đó vẫn nhập được */
-  if(tu!=null&&den!=null&&den<tu)return nay<den||nay>=tu;
-  return !(tu!=null&&nay<tu)&&!(den!=null&&nay>=den);
-}
-const chuHan=k=>{
-  const h=han(k),f=v=>new Date(v).toLocaleString("vi-VN");
-  if(!h.tu&&!h.den)return "không giới hạn";
-  if(h.tu&&h.den&&h.den<h.tu)return (conHan(k)?"đang mở":"đã khóa")+", tạm khóa từ "+f(h.den)+" đến "+f(h.tu);
-  return (conHan(k)?"đang mở":"đã khóa")+(h.tu?", từ "+f(h.tu):"")+(h.den?", đến "+f(h.den):"");
-};
+const qtDangMo=()=>false;
+function conHan(){return true}
 function apHan(){
   if(tab!==2)return;
-  document.querySelectorAll("#view [data-d],#view [data-nx]").forEach(el=>{el.disabled=!conHan(dotCua(el));el.title=el.disabled?"Ngoài thời hạn nhập điểm":""});
-  DOT.forEach(([k,t])=>{const o=$("#han-"+k);if(o)o.textContent=t+": "+chuHan(k)});
-  const khoaDot={tx:"TX",gk:"GK",ck:"CK",nx:"NX"},ds=DOT.filter(([k])=>!conHan(k)).map(([k])=>khoaDot[k]);
-  const gon=$("#hangon");
-  if(gon)gon.textContent=ds.length?"🔒 "+ds.join(", "):"⏱";
+  document.querySelectorAll("#view [data-d],#view [data-nx]").forEach(el=>{el.disabled=!conHan(dotCua(el));el.title=el.disabled?"Sổ điểm đã khóa":""});
 }
-const veChuaCoHan=ve;
-ve=function(){
-  veChuaCoHan();
-  if(tab!==2)return;
-  const hk=$("#hk").value;
-  $("#lopchon").parentElement.insertAdjacentHTML("beforeend",` <details style="display:inline-block;vertical-align:middle;max-width:100%"><summary id="hangon" style="cursor:pointer;padding:4px 8px" aria-label="Thời hạn nhập điểm"></summary>
-  <b>Thời hạn nhập điểm, học kỳ ${hk}</b>${DOT.map(([k])=>`<div id="han-${k}"></div>`).join("")}
-  ${DOT.map(([k,t])=>`<p><b>${t}</b><br><label>Mở <input type="datetime-local" id="tu-${k}" value="${esc(han(k).tu??"")}"></label> <label>Khóa <input type="datetime-local" id="den-${k}" value="${esc(han(k).den??"")}"></label></p>`).join("")}
-  <p><input type="password" id="mkhan" placeholder="${db.mkqt?"Mật khẩu quản trị":"Đặt mật khẩu quản trị"}" aria-label="Mật khẩu quản trị"> <button type="button" id="luuhan">Lưu thời hạn</button> <button type="button" id="qtmo">🔓 Mở khóa 15 phút</button> <button type="button" id="qtdong">🔒 Khóa lại ngay</button> <b id="loihan" role="alert"></b></p></details>`);
-  apHan();
-};
 /* Mật khẩu quản trị: riêng với mật khẩu đăng nhập, chỉ lưu dạng mã băm trong trình duyệt này */
 const bam=async t=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t)))].map(x=>x.toString(16).padStart(2,"0")).join("");
-document.addEventListener("click",async e=>{
-  const id=e.target.id;
-  if(id==="qtdong"){qtDen=0;return ve()}
-  if(id!=="luuhan"&&id!=="qtmo")return;
-  const bao=t=>$("#loihan").textContent=t;
-  const mk=$("#mkhan").value;
-  if(!db.mkqt){
-    if(mk.length<6||mk==="123455")return bao("Lần đầu: hãy đặt mật khẩu quản trị từ 6 ký tự, khác mật khẩu đăng nhập.");
-  }else if(await bam(mk)!==db.mkqt)return bao("Sai mật khẩu quản trị.");
-  if(id==="qtmo"){
-    if(!db.mkqt)return bao("Hãy đặt mật khẩu quản trị bằng cách bấm Lưu thời hạn trước.");
-    qtDen=Date.now()+15*60000;ve();$("#msg").textContent="Quản trị đã mở khóa trong 15 phút.";return;
-  }
-  const moi={};
-  for(const [k,t] of DOT){
-    const tu=$("#tu-"+k).value,den=$("#den-"+k).value;
-    if(tu&&den&&tu===den)return bao(t+": giờ mở và giờ khóa phải khác nhau.");
-    moi[k]={tu,den};
-  }
-  db.mkqt??=await bam(mk);
-  (db.han??={})[$("#hk").value]=moi;
-  luu("Đã lưu thời hạn nhập điểm.");ve();
-});
 /* Chặn cả trường hợp hết hạn khi màn hình đang mở */
 document.addEventListener("change",e=>{
   const el=e.target;
   if(!(el.dataset.d||el.dataset.nx)||conHan(dotCua(el)))return;
   e.stopImmediatePropagation();
-  ve();$("#msg").textContent="Đã hết thời hạn nhập, điểm vừa sửa không được lưu.";
+  ve();$("#msg").textContent="Sổ điểm đã khóa, điểm vừa sửa không được lưu.";
 },true);
 setInterval(()=>{if(qtDen&&!qtDangMo()){qtDen=0;$("#msg").textContent="Đã hết thời gian quản trị mở khóa."}apHan()},1000);
 document.addEventListener("click",e=>{const b=e.target.closest("button");if(b&&(b.id==="khoa"||b.dataset.w==="close"||b.dataset.tab!==undefined||b.dataset.tabk!==undefined||b.dataset.open!==undefined)&&qtDen){qtDen=0;apHan()}},true);
@@ -1977,9 +1925,9 @@ html body .win .title button{flex:none;width:22px;min-width:0;height:19px;min-he
   const o=m=>document.querySelector(`[data-o-cell="${m}"]`);
   const ghi=(m,v)=>{const x=o(m);x.value=v;x.dispatchEvent(new Event("input",{bubbles:true}));x.dispatchEvent(new FocusEvent("focusout",{bubbles:true}))};
   document.addEventListener("focusin",e=>{if(e.target.dataset?.oCell)oChon=e.target.dataset.oCell});
-  document.addEventListener("mousedown",e=>{if(e.target.closest("[data-r]"))e.preventDefault()});
+  document.addEventListener("mousedown",e=>{if(e.target.closest("button[data-r]"))e.preventDefault()});
   document.addEventListener("click",async e=>{
-    const b=e.target.closest("[data-r]");if(!b)return;
+    const b=e.target.closest("button[data-r]");if(!b)return;
     const c=b.dataset.r,k=loai(),f=tep();if(!f)return;
     if(k===2){
       const i=+b.parentElement.dataset.i,a=f.noi;
@@ -3345,6 +3293,14 @@ document.addEventListener("click",e=>{
   if(x.xong)db.hotro=db.hotro.filter(y=>y!==x);else x.xong=true;
   ghi();ve();
 });
+})();
+</script>
+<script>
+/* Quyền nhập điểm: quản trị không bị giới hạn; giáo viên chỉ nhập môn của mình */
+(()=>{
+  const cu=conHan;
+  conHan=function(k){return window.monTK==null?true:cu(k)};
+  ve();
 })();
 </script>
 </body>
