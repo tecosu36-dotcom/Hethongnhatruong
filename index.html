@@ -1010,8 +1010,7 @@ document.addEventListener("click",async e=>{
   const k=e.target.closest("[data-cdb]")?.dataset.cdb;
   if(k==="goc"){db.cd={};ap();luu("Đã về mặc định.");veCD()}
   if(k==="luu"){
-    if(!taiVe)return $("#msg").textContent="Nơi đang xem không cho tải tệp.";
-    try{await taiVe.save({filename:"sao-luu-so-lien-lac.json",data:JSON.stringify(db)})}catch(err){$("#msg").textContent="Chưa tải được bản sao lưu."}
+    try{if(taiVe)await taiVe.save({filename:"sao-luu-so-lien-lac.json",data:JSON.stringify(db)});else{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:"application/json"}));a.download="sao-luu-so-lien-lac.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}}catch(err){$("#msg").textContent="Chưa tải được bản sao lưu."}
   }
 });
 ap();
@@ -3883,6 +3882,111 @@ document.addEventListener("click",e=>{
   $i("gatai").onclick=()=>tai().catch(()=>bao("Chưa tạo được file."));
   addEventListener("beforeunload",e=>{if(chuaTai)e.preventDefault()});
   const cu=khoa;khoa=function(on){if(on)$i("ga").hidden=true;cu(on)};
+})();
+</script>
+<style>#nutdb{cursor:pointer}#fb{position:fixed;inset:0;z-index:9999;background:#0006;display:flex;align-items:center;justify-content:center;padding:10px}#fb[hidden]{display:none}#fb>div{width:min(360px,100%);background:var(--card);color:var(--ink);border:1px solid var(--edge);border-radius:8px;padding:12px}#fb p{margin:8px 0}#fb input{width:100%;box-sizing:border-box;min-height:34px}</style>
+<script>
+/* ===== Đồng bộ dữ liệu giữa các máy qua Firebase ===== */
+(()=>{
+  const CAUHINH={apiKey:"AIzaSyCZ-l90Nw2Yk7WSH1eCbhG07rhGt1COkWA",authDomain:"so-lien-lac-7f9e1.firebaseapp.com",projectId:"so-lien-lac-7f9e1"};
+  const QUANTRI="onghai123hung@gmail.com",$i=i=>document.getElementById(i),GOC=KEY+"-goc";
+  /* Gộp ba chiều: gốc (lần đồng bộ trước), máy này, máy chủ. Sửa cùng một ô thì lấy bản của máy này */
+  const s=x=>JSON.stringify(x,(k,v)=>v&&typeof v==="object"&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort()):v);
+  const laDT=x=>x&&typeof x==="object"&&!Array.isArray(x);
+  function gop(b,l,r){
+    if(s(l)===s(r)||s(r)===s(b))return l;
+    if(s(l)===s(b))return r;
+    if(Array.isArray(l)&&Array.isArray(r)){
+      const ma=x=>x?.id??s(x),M=a=>Object.fromEntries((Array.isArray(a)?a:[]).map(x=>[ma(x),x]));
+      const B=M(b),L=M(l),R=M(r);
+      return [...new Set([...r,...l].map(ma))].map(k=>gop(B[k],L[k],R[k])).filter(x=>x!==undefined);
+    }
+    if(laDT(l)&&laDT(r)){
+      const o={};
+      for(const k of new Set([...Object.keys(r),...Object.keys(l)])){const v=gop(b?.[k],l[k],r[k]);if(v!==undefined)o[k]=v}
+      return o;
+    }
+    return l;
+  }
+  window.gopDuLieu=gop;
+
+  document.body.insertAdjacentHTML("beforeend",'<div id="fb" role="dialog" aria-label="Đồng bộ dữ liệu" hidden><div><p><b>☁️ Đồng bộ dữ liệu</b></p><p id="fbbao" role="status">Đăng nhập để dùng dữ liệu chung.</p><div id="fbvao"><p><input id="fbmail" type="email" placeholder="Email" aria-label="Email"></p><p><input id="fbmk" type="password" placeholder="Mật khẩu Firebase" aria-label="Mật khẩu"></p><p><button type="button" id="fbdn">Đăng nhập</button></p></div><p><button type="button" id="fbra" hidden>Đăng xuất</button> <button type="button" id="fbdong">Đóng</button></p></div></div>');
+  const nut=document.createElement("button");nut.type="button";nut.id="nutdb";nut.textContent="☁️ Chưa đồng bộ";
+  ($i("gomtruoc")??document.querySelector(".bot")).prepend(nut);
+  const bao=(t,n)=>{$i("fbbao").textContent=t;if(n)nut.textContent=n};
+  nut.onclick=e=>{e.stopPropagation();$i("fb").hidden=false;khoiDong()};
+  $i("fbdong").onclick=()=>$i("fb").hidden=true;
+
+  let nap,auth,fs,nguoi,thoiNghe,dang=false,cho=null,phienBan=0,dongY=false;
+  const taiJS=u=>new Promise((ok,loi)=>{const e=document.createElement("script");e.src=u;e.onload=ok;e.onerror=loi;document.head.append(e)});
+  async function khoiDong(){
+    try{
+      await (nap??=(async()=>{
+        if(!window.firebase)for(const m of ["app","auth","firestore"])await taiJS("https://www.gstatic.com/firebasejs/10.12.2/firebase-"+m+"-compat.js");
+        firebase.initializeApp(CAUHINH);auth=firebase.auth();fs=firebase.firestore();
+        auth.onAuthStateChanged(doiNguoi);
+      })());
+    }catch(e){nap=null;bao("Không kết nối được. Hãy kiểm tra mạng.","⚠️ Mất mạng")}
+  }
+  function doiNguoi(u){
+    nguoi=u;thoiNghe?.();thoiNghe=null;cho=null;
+    $i("fbvao").hidden=!!u;$i("fbra").hidden=!u;
+    if(!u)return bao("Đăng nhập để dùng dữ liệu chung.","☁️ Chưa đồng bộ");
+    bao("Đang đồng bộ...","☁️ Đang tải");
+    thoiNghe=fs.doc("du_lieu/"+KEY).onSnapshot(d=>{if(!d.exists||d.data().v!==phienBan)dongBo()},loi);
+  }
+  const loi=e=>bao(e?.code==="permission-denied"?"Tài khoản này chưa được cấp quyền, hoặc chưa đặt quy tắc bảo mật.":"Đồng bộ lỗi: "+(e?.code||e?.message||"không rõ"),"⚠️ Chưa đồng bộ");
+  const goc=()=>{try{return localStorage.getItem(GOC)}catch(e){return null}};
+
+  async function dongBo(){
+    if(!nguoi||dang)return;
+    dang=true;
+    try{
+      const meta=fs.doc("du_lieu/"+KEY),phan=i=>meta.collection("phan").doc(String(i));
+      const truoc=s(db),b=goc();
+      if(!b&&!dongY){
+        const d=await meta.get();
+        if(!d.exists){
+          if(nguoi.email!==QUANTRI)return bao("Chưa có dữ liệu chung. Quản trị cần đăng nhập trước.","⚠️ Chưa có dữ liệu");
+          if(!confirm("Đưa dữ liệu đang có trên MÁY NÀY lên làm dữ liệu chung cho mọi máy? Chỉ đồng ý nếu đây là máy có dữ liệu đúng."))return bao("Chưa tải dữ liệu lên. Hãy đăng nhập trên máy có dữ liệu đúng.","☁️ Chưa đồng bộ");
+          dongY=true;
+        }
+      }
+      const kq=await fs.runTransaction(async t=>{
+        const d=await t.get(meta);
+        let xa=null,v=0;
+        if(d.exists){
+          v=d.data().v;let chuoi="";
+          for(let i=0;i<d.data().n;i++)chuoi+=(await t.get(phan(i))).data().s;
+          xa=JSON.parse(chuoi);
+        }
+        const hop=!xa?JSON.parse(truoc):b?gop(JSON.parse(b),JSON.parse(truoc),xa):xa;
+        if(!xa||s(hop)!==s(xa)){
+          const c=JSON.stringify(hop),n=Math.ceil(c.length/200000);
+          for(let i=0;i<n;i++)t.set(phan(i),{s:c.slice(i*200000,(i+1)*200000)});
+          t.set(meta,{v:++v,n,boi:nguoi.email});
+        }
+        return {hop,v};
+      });
+      /* Đang gõ dở hoặc vừa sửa thêm thì để lần sau mới thay dữ liệu trên màn hình */
+      if(s(db)!==truoc||(s(kq.hop)!==truoc&&document.activeElement?.matches("#win input,#win textarea,#win select"))){cho=true;return}
+      if(!b)try{localStorage.setItem(KEY+"-truoc-dong-bo",JSON.stringify(db))}catch(e){}
+      try{localStorage.setItem(GOC,s(kq.hop));localStorage.setItem(KEY,JSON.stringify(kq.hop))}
+      catch(e){return bao("Bộ nhớ trình duyệt đầy, chưa đồng bộ được.","⚠️ Đầy bộ nhớ")}
+      phienBan=kq.v;cho=null;
+      if(s(kq.hop)!==truoc){db=kq.hop;ap();ve()}
+      bao("Đã đồng bộ lúc "+new Date().toLocaleTimeString("vi-VN")+" ("+nguoi.email+").","☁️ Đã đồng bộ");
+    }catch(e){loi(e);cho=true}
+    finally{dang=false}
+  }
+  setInterval(()=>{if(nguoi&&!dang&&(cho||(goc()&&s(db)!==goc())))dongBo()},4000);
+  $i("fbdn").onclick=async()=>{
+    bao("Đang đăng nhập...");
+    await khoiDong();
+    try{await auth.signInWithEmailAndPassword($i("fbmail").value.trim(),$i("fbmk").value);$i("fbmk").value=""}
+    catch(e){bao("Không đăng nhập được. Kiểm tra email, mật khẩu và mạng.")}
+  };
+  khoiDong();
 })();
 </script>
 </body>
