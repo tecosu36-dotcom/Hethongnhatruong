@@ -3980,6 +3980,7 @@ document.addEventListener("click",e=>{
     finally{dang=false}
   }
   setInterval(()=>{if(nguoi&&!dang&&(cho||(goc()&&s(db)!==goc())))dongBo()},4000);
+  $i("fbra").onclick=()=>auth.signOut().catch(()=>bao("Chưa đăng xuất được. Hãy thử lại."));
   $i("fbdn").onclick=async()=>{
     bao("Đang đăng nhập...");
     await khoiDong();
